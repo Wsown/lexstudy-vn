@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LexStudy VN — Không Gian Ôn Luyện Thi Ngành Luật (Nhóm Học Tập)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR ĐIỀU HƯỚNG CHÍNH -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="9" fill="url(#lexGrad)" />
+            <path d="M9 11.5C9 10.67 9.67 10 10.5 10H15V22H10.5C9.67 22 9 21.33 9 20.5V11.5Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M23 11.5C23 10.67 22.33 10 21.5 10H17V22H21.5C22.33 22 23 21.33 23 20.5V11.5Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M16 8V23" stroke="#CCFBF1" stroke-width="1.8" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="lexGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0D9488"/>
+                <stop offset="1" stop-color="#0284C7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">LexStudy VN</div>
+          <div class="brand-subtitle">Nhóm Học Tập Ngành Luật</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Điều hướng phân khu">
+        <button class="nav-item active" data-zone="dashboard">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          <span>Trang chủ & Tiến độ</span>
+        </button>
+        <button class="nav-item" data-zone="materials">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Kho Tài liệu Chung</span>
+        </button>
+        <button class="nav-item" data-zone="news">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/></svg>
+          <span>Tin Pháp lý & Hiến pháp</span>
+        </button>
+        <button class="nav-item" data-zone="study">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Ôn tập & Thi thử</span>
+        </button>
+      </nav>
+
+      <!-- THẺ KẾT NỐI NHÓM HỌC TẬP DƯỚI 10 NGƯỜI -->
+      <div class="sidebar-group-card">
+        <div class="group-card-head">
+          <span class="pulse-dot"></span>
+          <span id="sidebarMemberCount">Nhóm đang hoạt động</span>
+        </div>
+        <div class="member-avatar-strip" id="sidebarAvatarStrip"></div>
+        <div class="lan-share-box">
+          <div class="lan-label">Địa chỉ truy cập nhóm:</div>
+          <div class="lan-row">
+            <code id="lanUrlText">http://localhost:8000</code>
+            <button class="btn-icon-mini" id="copyLanBtn" title="Sao chép link gửi cho nhóm">Copy</button>
+          </div>
+        </div>
+        <button class="btn btn-soft btn-full btn-sm" id="openGroupModalBtn">
+          + Hồ sơ / Mời bạn học
+        </button>
+      </div>
+    </aside>
+
+    <!-- KHU VỰC NỘI DUNG CHÍNH -->
+    <div class="main-wrapper">
+      <!-- TOPBAR: GLOBAL SEARCH + STREAK + PROFILE + THEME -->
+      <header class="topbar">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
+
+        <div class="global-search-wrap" id="globalSearchWrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input
+            type="search"
+            id="globalSearchInput"
+            placeholder="Tìm nhanh môn học, Điều 117 BLDS, Hiến pháp, Án lệ, câu hỏi... (Ctrl+K)"
+            autocomplete="off"
+          />
+          <kbd class="search-kbd">Ctrl K</kbd>
+          <div class="search-dropdown hidden" id="searchDropdown"></div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn btn-soft btn-sm" id="aiConfigBtn" title="Cấu hình Gemini AI & Bảo mật Server">
+            🤖 <span id="aiStatusLabel">Gemini AI</span>
+          </button>
+
+          <div class="streak-pill" id="topStreakPill" title="Chuỗi ngày học liên tiếp của bạn">
+            <span class="streak-flame">🔥</span>
+            <span id="topStreakCount">0</span>
+            <span class="streak-unit">ngày</span>
+          </div>
+
+          <button class="btn-theme-toggle" id="themeToggleBtn" title="Chuyển chế độ Sáng Mát / Đêm Đại Dương">
+            <span id="themeIcon">🌙</span>
+          </button>
+
+          <button class="current-user-pill" id="currentUserBtn" title="Đổi thành viên hoặc chỉnh mục tiêu cá nhân">
+            <span class="avatar-circle" id="topUserAvatar">GL</span>
+            <span class="user-pill-name" id="topUserName">Đang tải...</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- VÙNG HIỂN THỊ ĐỘNG CỦA 4 PHÂN KHU -->
+      <main class="view-container" id="viewContainer">
+        <div class="loading-state">Đang khởi tạo không gian học tập ngành Luật...</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI DÙNG CHUNG (MODAL) -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-header">
+        <h3 id="modalTitle">Thông tin</h3>
+        <button class="modal-close-btn" id="modalCloseBtn" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO TOAST -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

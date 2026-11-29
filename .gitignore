@@ -1,0 +1,28 @@
+# Python & Môi trường ảo
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Biến môi trường & Khóa bảo mật (KHÔNG đẩy khóa API lên GitHub)
+.env
+.env.*
+!.env.example
+
+# Cơ sở dữ liệu & Tệp người dùng tải lên cục bộ
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/uploads/*
+!data/uploads/.gitkeep
+data/inbox/*
+!data/inbox/.gitkeep
+
+# Tệp cá nhân lẻ ngoài dự án & tệp tạm Word
+sources.docx
+~$*
+.DS_Store
+Thumbs.db
