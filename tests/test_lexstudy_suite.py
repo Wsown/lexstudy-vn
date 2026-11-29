@@ -377,6 +377,20 @@ def test_strict_news_whitelist_and_incremental_inbox_sync(isolated_env):
         chunks = chunk_legal_text(inbox_file.read_text(encoding="utf-8"), doc_title="BLLĐ", doc_number="45/2019/QH14")
         assert len(chunks) == 2
 
+        # Kiểm tra bộ tách đề cương dạng 'Câu 1:', 'Câu 2:'... giữ nguyên vẹn từng câu hỏi
+        outline_sample = (
+            "ĐỀ CƯƠNG ÔN TẬP\n"
+            "CÂU 1: TRÌNH BÀY ĐỊNH NGHĨA NHÀ NƯỚC\n"
+            "Nhà nước là tổ chức quyền lực đặc biệt của xã hội.\n"
+            "1. Đặc trưng thứ nhất của nhà nước.\n"
+            "CÂU 2: PHÂN BIỆT NHÀ NƯỚC VỚI TỔ CHỨC XÃ HỘI KHÁC\n"
+            "Nhà nước quản lý dân cư theo lãnh thổ và thu thuế.\n"
+        )
+        q_chunks = chunk_legal_text(outline_sample, doc_title="Đề cương Lý luận", doc_number="35 Câu LLC")
+        assert len(q_chunks) == 2
+        assert q_chunks[0]["citation_label"] == "Câu 1, 35 Câu LLC"
+        assert q_chunks[1]["citation_label"] == "Câu 2, 35 Câu LLC"
+
         sync_res = sync_inbox_directory(conn, default_course_id=8)
         assert sync_res["imported_count"] == 1
         doc_id = sync_res["imported"][0]["document_id"]

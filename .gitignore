@@ -23,6 +23,7 @@ data/inbox/*
 
 # Tệp cá nhân lẻ ngoài dự án & tệp tạm Word
 sources.docx
+Tai_lieu_up_thu_cong/
 ~$*
 .DS_Store
 Thumbs.db

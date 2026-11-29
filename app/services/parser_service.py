@@ -26,6 +26,10 @@ RE_ARTICLE = re.compile(
     r"^Điều\s+(\d+[a-zA-Z]?)\s*[\.\:\-–]?\s*(.*)$",
     re.IGNORECASE,
 )
+RE_STUDY_QUESTION = re.compile(
+    r"^Câu\s+(\d+[a-zA-Z]?(?:\s*[-,&]\s*\d+)?)\s*[\.\:\-–]\s*(.*)$",
+    re.IGNORECASE,
+)
 RE_ACADEMIC_HEADING = re.compile(
     r"^(?:(?:[IVX]+|\d+)[\.\)]\s+[^\n]{3,140}|Ý\s*\d+\s*[\:\.\-]\s*[^\n]{3,140}|PHỦ ĐỊNH LẦN THỨ[^\n]{0,100}|NỘI DUNG ÁN LỆ[^\n]{0,80}|KHÁI QUÁT[^\n]{0,80})$",
     re.IGNORECASE,
@@ -96,25 +100,32 @@ def _extract_pdf_bytes(raw_bytes: bytes) -> str:
 def _extract_docx_bytes(raw_bytes: bytes) -> str:
     import io
     import docx
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
 
     document = docx.Document(io.BytesIO(raw_bytes))
     blocks: list[str] = []
 
-    for para in document.paragraphs:
-        cleaned = para.text.replace("\xa0", " ").strip()
-        if cleaned:
-            blocks.append(cleaned)
+    items = (
+        document.iter_inner_content()
+        if hasattr(document, "iter_inner_content")
+        else [*document.paragraphs, *document.tables]
+    )
 
-    for table in document.tables:
-        for row in table.rows:
-            cells = [c.text.replace("\xa0", " ").strip() for c in row.cells if c.text.strip()]
-            if cells:
-                # Loại bỏ ô lặp liền kề do merge cells trong Word
-                dedup_cells: list[str] = []
-                for c in cells:
-                    if not dedup_cells or dedup_cells[-1] != c:
-                        dedup_cells.append(c)
-                blocks.append(" | ".join(dedup_cells))
+    for item in items:
+        if isinstance(item, Paragraph):
+            cleaned = item.text.replace("\xa0", " ").strip()
+            if cleaned:
+                blocks.append(cleaned)
+        elif isinstance(item, Table):
+            for row in item.rows:
+                cells = [c.text.replace("\xa0", " ").strip() for c in row.cells if c.text.strip()]
+                if cells:
+                    dedup_cells: list[str] = []
+                    for c in cells:
+                        if not dedup_cells or dedup_cells[-1] != c:
+                            dedup_cells.append(c)
+                    blocks.append(" | ".join(dedup_cells))
 
     return "\n".join(blocks)
 
@@ -155,9 +166,71 @@ def chunk_legal_text(
     lines = [ln for ln in text.split("\n") if ln.strip()]
 
     article_matches = sum(1 for ln in lines if RE_ARTICLE.match(ln))
+    question_matches = sum(1 for ln in lines if RE_STUDY_QUESTION.match(ln))
+    if question_matches >= 2 and question_matches >= article_matches:
+        return _chunk_by_study_questions(lines, short_ref, max_chars=max(max_chars, 6500))
     if article_matches >= 2:
         return _chunk_by_statute_articles(lines, short_ref, max_chars)
     return _chunk_by_academic_sections(lines, short_ref, max_chars)
+
+
+def _chunk_by_study_questions(
+    lines: list[str], short_ref: str, max_chars: int = 6500
+) -> list[dict[str, Any]]:
+    """Tách đề cương ôn tập theo từng 'Câu 1:', 'Câu 2:'... thành các mục độc lập rõ ràng."""
+    chunks: list[dict[str, Any]] = []
+    current_q_num = ""
+    current_q_title = ""
+    buffer: list[str] = []
+
+    def flush_question() -> None:
+        if not buffer:
+            return
+        # Bỏ qua dòng tiêu đề chung của tài liệu nằm trước Câu 1 (nếu rất ngắn)
+        if not current_q_num and sum(len(x) for x in buffer) < 120:
+            return
+        body = "\n".join(buffer).strip()
+        if not body:
+            return
+        q_label = f"Câu {current_q_num}" if current_q_num else "Mở đầu"
+        heading = f"{q_label}: {current_q_title}" if current_q_title else q_label
+
+        if len(body) <= max_chars:
+            chunks.append(
+                {
+                    "heading": heading[:150],
+                    "citation_label": f"{q_label}, {short_ref}",
+                    "content": body,
+                }
+            )
+        else:
+            sub_parts = _split_oversized_block(body, max_chars)
+            for idx, part in enumerate(sub_parts, start=1):
+                chunks.append(
+                    {
+                        "heading": heading[:150],
+                        "citation_label": f"{q_label} (Phần {idx}), {short_ref}",
+                        "content": part,
+                    }
+                )
+
+    for ln in lines:
+        m_q = RE_STUDY_QUESTION.match(ln)
+        if m_q:
+            flush_question()
+            buffer.clear()
+            current_q_num = re.sub(r"\s+", "", m_q.group(1))
+            current_q_title = m_q.group(2).strip(" .-–:")
+            buffer.append(ln)
+        else:
+            buffer.append(ln)
+
+    flush_question()
+
+    for idx, ch in enumerate(chunks, start=1):
+        ch["chunk_index"] = idx
+        ch["char_count"] = len(ch["content"])
+    return chunks
 
 
 def _chunk_by_statute_articles(
