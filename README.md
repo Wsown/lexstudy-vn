@@ -1,6 +1,10 @@
 # LexStudy VN — Không Gian Ôn Luyện Thi Ngành Luật (Tích hợp Gemini AI & Đa Người Dùng)
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy)
+
 Ứng dụng web ôn luyện thi chuyên biệt cho nhóm sinh viên ngành Luật (dưới 10–15 thành viên), giao diện **Hải Lam & Bạc Hà Thanh Mát**, khởi tạo sạch 100% không dữ liệu rác, tích hợp **Google Gemini AI** phân tích văn bản pháp lý và biên soạn **câu hỏi trắc nghiệm dài dạng tình huống**.
+
+> **Chạy ngay trên chính GitHub (không cần cài thêm trang khác):** Sau khi up repo này lên GitHub, bấm nút xanh **`<> Code` → tab `Codespaces` → `Create codespace on main`**. GitHub sẽ tự cài đặt và bật server tại cổng `8000` (trong tab **PORTS** bên dưới, chuột phải dòng `8000` → **Port Visibility** → **Public** là có ngay link `https://...-8000.app.github.dev` cho mọi mạng 4G/Wi-Fi truy cập!).
 
 ---
 

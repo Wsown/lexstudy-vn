@@ -1,0 +1,14 @@
+{
+  "name": "LexStudy VN - Server Nhom Hoc Tap Nganh Luat",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install --no-cache-dir -r requirements.txt",
+  "postAttachCommand": "python run.py",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "LexStudy VN Web Server",
+      "onAutoForward": "notify",
+      "visibility": "public"
+    }
+  }
+}
