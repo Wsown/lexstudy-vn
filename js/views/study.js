@@ -1,7 +1,7 @@
 /* ==========================================================================
-   PHÂN KHU 4: ÔN TẬP & KIỂM TRA TRỰC TIẾP VẤN ĐỀ (PURE JAVASCRIPT)
+   PHÂN KHU 4: ÔN TẬP & KIỂM TRA TRỰC TIẾP VẤN ĐỀ
    - Hỏi thẳng vào khái niệm, đặc trưng, phân biệt, tình huống pháp lý
-   - Hỗ trợ Trắc nghiệm dài (Gemini AI & JS), Nhận định Đúng/Sai, Flashcards SM-2, Case Study
+   - Hỗ trợ Trắc nghiệm tình huống dài, Nhận định Đúng/Sai, Flashcards SM-2, Case Study
    ========================================================================== */
 
 import {
@@ -174,7 +174,7 @@ function renderBuilder(body, rootContainer, nav, state) {
           <div class="form-group full">
             <label>Phong cách đặt câu hỏi</label>
             <select name="questionStyle" id="styleSel">
-              <option value="LONG_DETAILED" selected>🤖 Trắc nghiệm DÀI & Phân tích chuyên sâu (Ưu tiên Gemini AI)</option>
+              <option value="LONG_DETAILED" selected>📝 Trắc nghiệm DÀI & Tình huống vận dụng chuyên sâu</option>
               <option value="CONCISE">⚡ Hỏi trực diện ngắn gọn (Khái niệm & Đặc trưng)</option>
             </select>
           </div>
@@ -224,7 +224,7 @@ function renderBuilder(body, rootContainer, nav, state) {
           <h3 style="margin-top:0;">💡 Cải tiến cách đặt câu hỏi</h3>
           <ul style="margin:0; padding-left:18px; color:var(--text-secondary); font-size:14px; display:grid; gap:8px;">
             <li><strong>Hỏi trực tiếp vấn đề:</strong> Đề bài hỏi thẳng vào định nghĩa, đặc trưng, tiêu chí so sánh hoặc tình huống áp dụng (tuyệt đối không hỏi kiểu <em>"Trong mục 3 của tài liệu nói gì?"</em>).</li>
-            <li><strong>Kết nối Gemini AI:</strong> Nhấn nút <strong>🤖 Gemini AI</strong> trên thanh trên cùng để dán khóa miễn phí từ Google AI Studio — Gemini sẽ đọc hiểu tài liệu của bạn để ra đề <strong>trắc nghiệm tình huống dài</strong> cực sát đề thi thật.</li>
+            <li><strong>Đa dạng hình thức luyện thi:</strong> Kết hợp câu hỏi định nghĩa, trắc nghiệm tình huống dài, nhận định Đúng/Sai kèm giải thích và thẻ ghi nhớ Flashcards (SM-2).</li>
             <li>Sau khi nộp bài, từng câu vẫn có nút nhảy nhanh về đúng <strong>Câu 1, Câu 2...</strong> tương ứng để bạn đối chiếu lại lý thuyết.</li>
           </ul>
         </div>
@@ -255,10 +255,8 @@ function renderBuilder(body, rootContainer, nav, state) {
         questionTypes: qTypes.length ? qTypes : ["MCQ", "TRUE_FALSE"],
         count: 8,
         questionStyle: style,
-        preferGemini: true,
       });
-      showToast(`Đã thêm ${res.generatedCount} câu hỏi mới (${res.engineUsed})!`);
-      if (res.aiNotice) showToast(res.aiNotice, true);
+      showToast(`Đã thêm ${res.generatedCount} câu hỏi mới vào ngân hàng!`);
       renderStudyView(rootContainer, nav);
     } catch (err) {
       showToast(err.message, true);
@@ -306,7 +304,6 @@ function renderBuilder(body, rootContainer, nav, state) {
           count: count - pool.length,
           difficulty,
           questionStyle: style,
-          preferGemini: true,
         });
         pool = state.questions.filter(
           (q) => docIds.includes(q.documentId) && qTypes.includes(q.questionType)
@@ -413,7 +410,7 @@ function renderExamWorkspace(body, rootContainer, nav, state) {
                   <span class="badge badge-mint">Câu ${idx + 1}</span>
                   <span class="badge badge-sky">${typeName}</span>
                 </div>
-                <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(q.generatedBy || "")}</span>
+                <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(q.citationLabel)}</span>
               </div>
               <div style="font-size:15.5px; font-weight:600; margin-bottom:14px; white-space:pre-line;">${escapeHtml(q.prompt)}</div>
               ${inputs}
@@ -687,9 +684,8 @@ function renderQuestionBank(body, rootContainer, nav, state) {
                 (q) => `
               <div class="list-item-row">
                 <div>
-                  <div style="display:flex; gap:6px; margin-bottom:4px;">
+                  <div style="display:flex; gap:6px; margin-bottom:4px; align-items:center;">
                     <span class="badge badge-sky">${escapeHtml(q.questionType)}</span>
-                    <span class="badge badge-mint">${escapeHtml(q.generatedBy || "JS")}</span>
                     <span style="font-size:12px; color:var(--text-muted);">Đối chiếu: ${escapeHtml(q.citationLabel)}</span>
                   </div>
                   <div style="font-weight:600; font-size:14.5px; white-space:pre-line;">${escapeHtml(q.prompt)}</div>

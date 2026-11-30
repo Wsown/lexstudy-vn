@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LEXSTUDY VN — ĐIỀU PHỐI ỨNG DỤNG THUẦN HTML & JAVASCRIPT (CHẠY GITHUB PAGES)
+   LEXSTUDY VN — ĐIỀU PHỐI ỨNG DỤNG WEB ÔN LUYỆN NGÀNH LUẬT
    ========================================================================== */
 
 import {
@@ -8,19 +8,16 @@ import {
   exportGroupPackJson,
   getCloudSyncUrl,
   getCurrentUser,
-  getGeminiConfig,
   getSavedTheme,
   importGroupPackJson,
   loadState,
   pullFromCloudShared,
   pushToCloudShared,
-   runGlobalSearch,
-  saveGeminiConfig,
+  runGlobalSearch,
   saveTheme,
   setActiveUserId,
   setCloudSyncUrl,
 } from "./db.js";
-import { SUPPORTED_GEMINI_MODELS } from "./gemini.js";
 import {
   closeModal,
   escapeHtml,
@@ -39,11 +36,6 @@ let currentZone = "dashboard";
 async function refreshHeader() {
   const state = await loadState();
   const me = getCurrentUser();
-  const aiCfg = getGeminiConfig();
-
-  document.getElementById("aiStatusLabel").textContent = aiCfg.hasKey
-    ? "Gemini Sẵn sàng"
-    : "Cài đặt Gemini AI";
 
   const avatarEl = document.getElementById("topUserAvatar");
   const nameEl = document.getElementById("topUserName");
@@ -167,53 +159,6 @@ function openMemberModal(forceOnboarding = false) {
   });
 }
 
-function openAiModal() {
-  const cfg = getGeminiConfig();
-  const body = openModal(
-    "🤖 Kết nối Google Gemini AI (Chạy trực tiếp trên JavaScript)",
-    `
-    <form id="aiCfgForm">
-      <div style="background:var(--bg-subtle); padding:12px 14px; border-radius:12px; margin-bottom:14px; font-size:13px;">
-        <div><strong>Trạng thái:</strong> ${cfg.hasKey ? `<span class="badge badge-active">Đã lưu khóa (${escapeHtml(cfg.maskedKey)})</span>` : `<span class="badge badge-amended">Chưa nhập khóa API</span>`}</div>
-        <div style="color:var(--text-secondary); margin-top:5px;">
-          Khóa API chỉ lưu riêng trên trình duyệt của bạn (<code>localStorage</code>), không bao giờ bị đẩy lên GitHub. Lấy khóa miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent-secondary); font-weight:600;">Google AI Studio ↗</a>.
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Mô hình Gemini sử dụng</label>
-        <select name="model">
-          ${SUPPORTED_GEMINI_MODELS.map((m) => `<option value="${m.id}" ${cfg.model === m.id ? "selected" : ""}>${escapeHtml(m.label)}</option>`).join("")}
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>Dán khóa Gemini API (gõ __CLEAR__ nếu muốn xóa khóa cũ)</label>
-        <input type="password" name="apiKey" placeholder="AIzaSy..." />
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button type="button" class="btn btn-outline" id="cancelAi">Đóng</button>
-        <button type="submit" class="btn btn-primary">Lưu cấu hình AI</button>
-      </div>
-    </form>`
-  );
-
-  body.querySelector("#cancelAi")?.addEventListener("click", closeModal);
-  body.querySelector("#aiCfgForm")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    saveGeminiConfig({
-      apiKey: String(fd.get("apiKey") || ""),
-      model: String(fd.get("model") || "gemini-3.8-flash"),
-    });
-    closeModal();
-    showToast("Đã lưu cấu hình Gemini AI!");
-    refreshHeader();
-    navigate(currentZone);
-  });
-}
-
 function openSyncModal() {
   const cloudUrl = getCloudSyncUrl();
   const shareInvite = cloudUrl
@@ -224,7 +169,7 @@ function openSyncModal() {
     "☁️ Chia sẻ & Đồng bộ Kho Tài Liệu Nhóm (<10 người mọi mạng)",
     `
     <div style="background:var(--bg-subtle); padding:12px 14px; border-radius:12px; margin-bottom:16px; font-size:13px;">
-      Vì trang web chạy <strong>100% bằng HTML + JavaScript trên GitHub Pages</strong> (không cần treo máy chủ Python), bạn có <strong>2 cách cực dễ</strong> để cả nhóm cùng góp tài liệu chung:
+      Bạn có <strong>2 cách đơn giản</strong> để các thành viên trong nhóm cùng đóng góp và đồng bộ kho tài liệu học tập chung:
     </div>
 
     <h4 style="margin:0 0 8px;">Cách 1: Xuất / Nhập nhanh Gói Học Tập (.json) qua Zalo / Messenger</h4>
@@ -315,7 +260,6 @@ const nav = {
   navigate: (zone, params = {}) => navigate(zone, params),
   refreshHeader: () => refreshHeader(),
   openMemberModal: () => openMemberModal(false),
-  openAiModal: () => openAiModal(),
   openSyncModal: () => openSyncModal(),
 };
 
@@ -421,7 +365,6 @@ async function bootstrap() {
 
   document.getElementById("currentUserBtn")?.addEventListener("click", () => openMemberModal(false));
   document.getElementById("openGroupModalBtn")?.addEventListener("click", () => openMemberModal(false));
-  document.getElementById("aiConfigBtn")?.addEventListener("click", openAiModal);
   document.getElementById("openSyncModalBtn")?.addEventListener("click", openSyncModal);
 
   setupSearch();

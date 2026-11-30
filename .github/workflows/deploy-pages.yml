@@ -1,4 +1,4 @@
-name: Deploy Pure HTML JS to GitHub Pages
+name: Deploy LexStudy VN to GitHub Pages
 
 on:
   push:

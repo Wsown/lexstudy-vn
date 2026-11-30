@@ -1,11 +1,10 @@
 /* ==========================================================================
-   PHÂN KHU 1: TRANG CHỦ & TIẾN ĐỘ HỌC TẬP (PURE JAVASCRIPT)
+   PHÂN KHU 1: TRANG CHỦ & TIẾN ĐỘ HỌC TẬP
    ========================================================================== */
 
 import {
   computeStreak,
   getCurrentUser,
-  getGeminiConfig,
   loadState,
   saveState,
 } from "../db.js";
@@ -25,7 +24,6 @@ export async function renderDashboardView(container, nav) {
   const state = await loadState();
   const me = getCurrentUser();
   const uid = me ? me.id : 0;
-  const aiCfg = getGeminiConfig();
 
   const coursesWithDocs = new Set(state.documents.map((d) => d.courseId)).size;
   const totalSections = state.documents.reduce((s, d) => s + (d.sections?.length || 0), 0);
@@ -69,7 +67,7 @@ export async function renderDashboardView(container, nav) {
     <section class="hero-breeze">
       <div>
         <div style="font-size:12.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; opacity:0.92; margin-bottom:4px;">
-          🌿 Không gian ôn thi Ngành Luật (HTML & JS) • ${me ? `Xin chào ${escapeHtml(me.displayName)}!` : "Chào mừng bạn mới!"}
+          🌿 Không gian ôn thi Ngành Luật • ${me ? `Xin chào ${escapeHtml(me.displayName)}!` : "Chào mừng bạn mới!"}
         </div>
         <h1>${escapeHtml(me ? me.examGoalTitle : "Khởi tạo không gian ôn luyện Ngành Luật")}</h1>
         <p>${escapeHtml(state.groupNotice)}</p>
@@ -87,7 +85,6 @@ export async function renderDashboardView(container, nav) {
       <div class="hero-actions">
         <button class="btn btn-white" id="qaUploadBtn">+ Tải lên tài liệu</button>
         <button class="btn btn-glass" id="qaExamBtn">⚡ Tạo đề thi trực tiếp</button>
-        <button class="btn btn-glass" id="qaAiBtn">🤖 ${aiCfg.hasKey ? "Gemini Sẵn sàng" : "Kết nối Gemini AI"}</button>
         ${
           me
             ? `<button class="btn btn-glass" id="qaGoalBtn">🎯 Sửa mục tiêu</button>`
@@ -252,7 +249,6 @@ export async function renderDashboardView(container, nav) {
 
   container.querySelector("#qaUploadBtn")?.addEventListener("click", () => nav.navigate("materials", { openUpload: true }));
   container.querySelector("#qaExamBtn")?.addEventListener("click", () => nav.navigate("study", { tab: "builder" }));
-  container.querySelector("#qaAiBtn")?.addEventListener("click", () => nav.openAiModal());
   container.querySelector("#qaCreateProfileBtn")?.addEventListener("click", () => nav.openMemberModal());
   container.querySelector("#dashSyncBtn")?.addEventListener("click", () => nav.openSyncModal());
   container.querySelector("#goMaterialsBtn")?.addEventListener("click", () => nav.navigate("materials", { resetReader: true }));

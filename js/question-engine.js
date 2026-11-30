@@ -1,18 +1,16 @@
 /* ==========================================================================
-   BỘ TẠO CÂU HỎI HỎI TRỰC TIẾP VẤN ĐỀ, CHẤM ĐIỂM LẬP LUẬN & SM-2 (PURE JS)
-   - Hỏi thẳng vào khái niệm, đặc trưng, tiêu chí phân biệt, tình huống pháp lý
-   - Không bao giờ hỏi gián tiếp kiểu "Trong mục X của tài liệu nói gì?"
+   BỘ TẠO CÂU HỎI TRỰC TIẾP VẤN ĐỀ, CHẤM ĐIỂM LẬP LUẬN & SM-2
+   - Hỏi thẳng vào khái niệm, đặc trưng, tiêu chí phân biệt và ví dụ thực tiễn
+   - Tuyệt đối không hỏi gián tiếp tên mục hay tên tài liệu
    ========================================================================== */
 
 import {
   getCurrentUser,
-  getGeminiConfig,
   loadState,
   logTeamActivity,
   recordDailyStudy,
   saveState,
 } from "./db.js";
-import { generateDirectQuestionsWithGemini } from "./gemini.js";
 import { nowIsoLocal, removeVietnameseTones } from "./utils.js";
 
 const FALSE_TRAPS = [
@@ -58,10 +56,6 @@ const FALSE_TRAPS = [
   },
 ];
 
-/**
- * Làm sạch tiêu đề câu đề cương thành chủ đề học thuật tự nhiên
- * VD: "Trình bày sự hiểu biết của anh/chị về khái niệm chức năng nhà nước" -> "khái niệm chức năng nhà nước"
- */
 export function cleanTopicPhrase(rawTitle) {
   let s = String(rawTitle || "").trim();
   s = s.replace(
@@ -72,13 +66,9 @@ export function cleanTopicPhrase(rawTitle) {
   return s || "vấn đề pháp lý trọng tâm";
 }
 
-/**
- * Bóc tách trực tiếp các cặp { term, definition } từ văn bản nguồn
- * VD: "ĐỊNH NGHĨA: Nhà nước là tổ chức quyền lực đặc biệt..." -> term="Nhà nước", definition="Là tổ chức quyền lực đặc biệt..."
- */
 function extractDefinitionsPool(sections) {
   const defs = [];
-  const reDef = /^(?:[•\+\-\*]\s*)?(?:ĐỊNH NGHĨA|KHÁI NIỆM)?\s*[\:\-]?\s*([A-ZÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^:\n\.]{2,55}?)\s+là\s+(.{30,340})$/i;
+  const reDef = /^(?:[•\+\-\*]\s*)?(?:ĐỊNH NGHĨA|KHÁI NIỆM)?\s*[\:\-]?\s*([A-ZÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^:\n\.]{2,55}?)\s+là\s+(.{30,360})$/i;
 
   for (const sec of sections) {
     const lines = sec.rawContent.split("\n");
@@ -86,7 +76,7 @@ function extractDefinitionsPool(sections) {
       const ln = rawLn.replace(/^(?:\(\d+\)|\d+[\.\)]|[a-zđ][\.\)])\s*/i, "").trim();
       const m = ln.match(reDef);
       if (m) {
-        let term = m[1]
+        const term = m[1]
           .replace(/^(?:định nghĩa|khái niệm)\s*/i, "")
           .replace(/^[\+\-•\*]\s*/, "")
           .trim();
@@ -122,6 +112,20 @@ function extractSubstantiveStatements(sec) {
   return out;
 }
 
+function extractExamples(sec) {
+  const lines = sec.rawContent.split("\n").map((l) => l.trim()).filter(Boolean);
+  const examples = [];
+  for (const raw of lines) {
+    if (/^(?:\+\s*)?(?:ví dụ|vd\d*|dẫn chứng)\s*[:\-]/i.test(raw)) {
+      const cleanEx = raw.replace(/^(?:\+\s*)?(?:ví dụ|vd\d*|dẫn chứng)\s*(?:cụ thể|minh họa|so sánh|thực tế)?\s*[:\-]\s*/i, "").trim();
+      if (cleanEx.length >= 50) {
+        examples.push({ exampleText: cleanEx, quote: raw });
+      }
+    }
+  }
+  return examples;
+}
+
 function extractKeyTermsFromText(text) {
   const terms = [];
   const matches = text.match(/(?:Điều\s+\d+|Hiến pháp\s+\d{4}|Án lệ số\s+[\w\/\-]+|quyền lực đặc biệt|chủ quyền quốc gia|lãnh thổ|quy phạm pháp luật|giả định|quy định|chế tài|tập quán pháp|tiền lệ pháp|đơn nhất|liên bang|quân chủ|cộng hòa)/gi);
@@ -131,7 +135,10 @@ function extractKeyTermsFromText(text) {
     }
   }
   if (terms.length < 3) {
-    const chunks = text.split(/[,;:\(\)\.]/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 2 && s.split(/\s+/).length <= 5);
+    const chunks = text
+      .split(/[,;:\(\)\.]/)
+      .map((s) => s.trim())
+      .filter((s) => s.split(/\s+/).length >= 2 && s.split(/\s+/).length <= 5);
     for (const c of chunks) {
       if (c.length >= 8 && !terms.includes(c)) terms.push(c);
       if (terms.length >= 4) break;
@@ -149,17 +156,15 @@ function shuffleArray(arr) {
   return copy;
 }
 
-/**
- * Tạo câu hỏi trực tiếp bằng bộ phân tích JavaScript nội bộ (khi chưa dùng khóa Gemini)
- */
-function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsPool, allStatements }) {
+function buildDirectQuestion({ sec, qType, difficulty, questionStyle, defsPool, allStatements }) {
   const secDefs = defsPool.filter((d) => d.section.id === sec.id);
   const stmts = extractSubstantiveStatements(sec);
+  const examples = extractExamples(sec);
   const topic = cleanTopicPhrase(sec.title);
 
   if (qType === "MCQ") {
-    // Ưu tiên 1: Hỏi trực tiếp định nghĩa khái niệm pháp lý nếu câu này có định nghĩa rõ
-    if (secDefs.length > 0 && Math.random() < 0.55) {
+    // Dạng 1: Hỏi trực tiếp định nghĩa khái niệm
+    if (secDefs.length > 0 && Math.random() < 0.45) {
       const targetDef = secDefs[Math.floor(Math.random() * secDefs.length)];
       const otherDefs = shuffleArray(
         defsPool.filter((d) => removeVietnameseTones(d.term) !== removeVietnameseTones(targetDef.term))
@@ -179,7 +184,7 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
 
       const prompt =
         questionStyle === "LONG_DETAILED"
-          ? `Trong khoa học pháp lý và lý luận chung về nhà nước và pháp luật, việc xác định chuẩn xác nội hàm khái niệm là cơ sở để phân biệt với các hiện tượng xã hội lân cận. Phát biểu nào dưới đây nêu ĐÚNG và ĐẦY ĐỦ NHẤT bản chất pháp lý của khái niệm "${targetDef.term}"?`
+          ? `Trong khoa học pháp lý, việc nắm vững nội hàm khái niệm là cơ sở để phân biệt với các hiện tượng nhà nước - pháp luật lân cận. Phát biểu nào dưới đây xác định ĐÚNG và ĐẦY ĐỦ NHẤT khái niệm "${targetDef.term}"?`
           : `Khái niệm "${targetDef.term}" được hiểu chính xác là gì?`;
 
       const choices = shuffleArray([targetDef.definition, ...otherDefs.slice(0, 3)]);
@@ -196,13 +201,45 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
         prompt,
         options,
         correctAnswer: correctLetter,
-        explanation: `"${targetDef.term}" ${targetDef.definition.charAt(0).toLowerCase() + targetDef.definition.slice(1)} Các phương án còn lại là định nghĩa của khái niệm khác hoặc sai lệch về chủ thể, tính chất quyền lực nhà nước.`,
+        explanation: `"${targetDef.term}" ${targetDef.definition.charAt(0).toLowerCase() + targetDef.definition.slice(1)} Các phương án còn lại là định nghĩa của khái niệm khác hoặc sai lệch về chủ thể và tính chất quyền lực nhà nước.`,
         keyTerms: extractKeyTermsFromText(targetDef.quote),
         verbatimQuote: targetDef.quote,
       };
     }
 
-    // Ưu tiên 2: Hỏi trực tiếp bản chất / đặc điểm / phân biệt của chủ đề
+    // Dạng 2: Trắc nghiệm tình huống / vận dụng thực tế dài (nếu có Ví dụ trong câu)
+    if (questionStyle === "LONG_DETAILED" && examples.length > 0 && stmts.length > 0 && Math.random() < 0.5) {
+      const ex = examples[Math.floor(Math.random() * examples.length)];
+      const coreRule = stmts[0];
+      const prompt = `Xét tình huống và dẫn chứng thực tiễn sau đây:\n"${ex.exampleText}"\nDưới góc độ lý luận về ${topic}, nhận định nào dưới đây giải thích ĐÚNG bản chất pháp lý của hiện tượng trên?`;
+
+      const distractors = [
+        "Hiện tượng trên phát sinh hoàn toàn tự phát từ tập quán truyền miệng của địa phương, không liên quan đến quyền lực nhà nước hay sự điều chỉnh của pháp luật.",
+        "Mọi tổ chức xã hội tự nguyện đều có thẩm quyền ngang bằng với Nhà nước trong việc áp đặt mệnh lệnh cưỡng chế chung đối với tình huống trên.",
+        "Trường hợp trên chứng minh các quy định pháp luật không có tính quy phạm phổ biến và chỉ áp dụng một lần duy nhất rồi tự chấm dứt hiệu lực.",
+      ];
+
+      const choices = shuffleArray([coreRule.statement, ...distractors]);
+      const letters = ["A", "B", "C", "D"];
+      let correctLetter = "A";
+      const options = choices.map((txt, idx) => {
+        if (txt === coreRule.statement) correctLetter = letters[idx];
+        return `${letters[idx]}. ${txt}`;
+      });
+
+      return {
+        questionType: "MCQ",
+        difficulty,
+        prompt,
+        options,
+        correctAnswer: correctLetter,
+        explanation: `Đáp án ${correctLetter} giải thích đúng cơ sở lý luận của tình huống liên quan đến ${topic}.`,
+        keyTerms: extractKeyTermsFromText(coreRule.quote),
+        verbatimQuote: coreRule.quote,
+      };
+    }
+
+    // Dạng 3: Hỏi trực tiếp đặc trưng / phân biệt / nguyên tắc / vai trò
     if (!stmts.length) return null;
     const picked = stmts[Math.floor(Math.random() * stmts.length)];
     const distractors = [];
@@ -213,15 +250,14 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
       }
     }
 
-    // Tạo thêm phương án nhiễu bằng cách bóp méo chủ thể/tính chất pháp lý của các câu khác
     const otherStmts = shuffleArray(
       allStatements.filter((s) => s.secId !== sec.id && s.statement !== picked.statement)
     );
     for (const os of otherStmts) {
       if (distractors.length >= 3) break;
       const mutated = os.statement
-        .replace(/nhà nước/gi, "tổ chức phi chính phủ")
-        .replace(/bắt buộc chung/gi, "tự nguyện tham khảo");
+        .replace(/nhà nước/gi, "tổ chức nghề nghiệp tự nguyện")
+        .replace(/bắt buộc chung/gi, "khuyến nghị tùy nghi");
       if (mutated !== os.statement && !distractors.includes(mutated)) {
         distractors.push(mutated);
       }
@@ -237,10 +273,12 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
       distractors.push(fb);
     }
 
-    const prompt =
-      questionStyle === "LONG_DETAILED"
-        ? `Khi nghiên cứu và vận dụng cơ sở lý luận về ${topic} để phân tích thực tiễn tổ chức và hoạt động của nhà nước - pháp luật, nhận định chuyên môn nào dưới đây là CHÍNH XÁC?`
-        : `Khi phân tích về ${topic}, khẳng định nào dưới đây là ĐÚNG?`;
+    const isComparison = /^(?:phân biệt|so sánh)/i.test(topic);
+    const prompt = isComparison
+      ? `Khi ${topic.charAt(0).toLowerCase() + topic.slice(1)}, điểm phân biệt nào dưới đây là CHÍNH XÁC?`
+      : questionStyle === "LONG_DETAILED"
+      ? `Khi phân tích chuyên sâu về ${topic} trong khoa học pháp lý, lập luận nào dưới đây thể hiện ĐÚNG bản chất của vấn đề?`
+      : `Khi phân tích về ${topic}, khẳng định nào dưới đây là ĐÚNG?`;
 
     const choices = shuffleArray([picked.statement, ...distractors.slice(0, 3)]);
     const letters = ["A", "B", "C", "D"];
@@ -256,7 +294,7 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
       prompt,
       options,
       correctAnswer: correctLetter,
-      explanation: `Đáp án ${correctLetter} nêu đúng bản chất của ${topic}. Các phương án còn lại sai ở chủ thể thẩm quyền, tính chất quyền lực nhà nước hoặc phạm vi tác động.`,
+      explanation: `Đáp án ${correctLetter} phản ánh đúng bản chất của ${topic}. Các phương án nhiễu sai ở chủ thể mang quyền lực, phạm vi tác động hoặc tính chất pháp lý.`,
       keyTerms: extractKeyTermsFromText(picked.quote),
       verbatimQuote: picked.quote,
     };
@@ -267,7 +305,7 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
     const picked = stmts[Math.floor(Math.random() * stmts.length)];
     let shownStmt = picked.statement;
     let isTrue = true;
-    let reason = `Nhận định ĐÚNG. Vì xét về mặt lý luận và pháp lý đối với ${topic}: ${picked.statement}`;
+    let reason = `Nhận định ĐÚNG. Về mặt lý luận và pháp lý: ${picked.statement}`;
 
     if (Math.random() < 0.58) {
       for (const trap of FALSE_TRAPS) {
@@ -281,14 +319,14 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
       if (isTrue && /\blà\b/i.test(shownStmt) && !/không phải là/i.test(shownStmt)) {
         shownStmt = shownStmt.replace(/\blà\b/i, "hoàn toàn không phải là");
         isTrue = false;
-        reason = `Nhận định SAI vì phủ nhận trực tiếp bản chất của vấn đề: ${picked.statement}`;
+        reason = `Nhận định SAI vì phủ nhận trực tiếp bản chất đúng của vấn đề: ${picked.statement}`;
       }
     }
 
     return {
       questionType: "TRUE_FALSE",
       difficulty,
-      prompt: `Nhận định sau đây là Đúng hay Sai? Hãy giải thích rõ lý do:\n"${shownStmt}"`,
+      prompt: `Nhận định sau đây là Đúng hay Sai? Giải thích rõ lý do:\n"${shownStmt}"`,
       options: ["Đúng", "Sai"],
       correctAnswer: isTrue ? "Đúng" : "Sai",
       explanation: reason,
@@ -307,41 +345,36 @@ function buildDirectLocalQuestion({ sec, qType, difficulty, questionStyle, defsP
       prompt: cleanFront,
       options: [],
       correctAnswer: keyLines.join("\n"),
-      explanation: `Hệ thống ý cốt lõi cần nhớ về ${topic}.`,
+      explanation: `Hệ thống ý trọng tâm về ${topic}.`,
       keyTerms: extractKeyTermsFromText(sec.rawContent),
       verbatimQuote: stmts[0].quote,
     };
   }
 
-  // CASE_STUDY
   if (!stmts.length) return null;
   return {
     questionType: "CASE_STUDY",
     difficulty,
-    prompt: `Câu hỏi phân tích & vận dụng: Hãy trình bày cơ sở lý luận về ${topic}, phân tích các khía cạnh cốt lõi và liên hệ thực tiễn nhà nước - pháp luật Việt Nam hiện nay theo cấu trúc lập luận chặt chẽ.`,
+    prompt: `Câu hỏi tự luận & vận dụng: Hãy phân tích cơ sở lý luận về ${topic} và liên hệ thực tiễn tổ chức, hoạt động của Nhà nước và pháp luật Việt Nam hiện nay.`,
     options: [],
     correctAnswer: [
       `1. Xác định vấn đề trọng tâm: Làm rõ khái niệm và bản chất của ${topic}.`,
-      `2. Nội dung lý luận & pháp lý cốt lõi: ${stmts.slice(0, 3).map((s) => s.statement).join(" ")}`,
-      `3. Phân tích & Liên hệ thực tiễn: Đối chiếu với tổ chức và hoạt động của Nhà nước pháp quyền XHCN Việt Nam và hệ thống pháp luật hiện hành.`,
+      `2. Phân tích nội dung cốt lõi: ${stmts.slice(0, 3).map((s) => s.statement).join(" ")}`,
+      `3. Liên hệ thực tiễn: Đối chiếu với quy định của Hiến pháp và hệ thống pháp luật Việt Nam hiện hành.`,
       `4. Kết luận: Khẳng định ý nghĩa lý luận và thực tiễn của vấn đề.`,
     ].join("\n"),
-    explanation: `Cần làm nổi bật khái niệm, các đặc điểm/tiêu chí phân tích và lấy ví dụ thực tiễn minh họa.`,
+    explanation: `Trình bày rõ định nghĩa, phân tích từng đặc điểm/tiêu chí và nêu ví dụ minh họa thực tế.`,
     keyTerms: extractKeyTermsFromText(sec.rawContent),
     verbatimQuote: stmts[0].quote,
   };
 }
 
-/**
- * Hàm tổng hợp: Sinh câu hỏi trực tiếp (ưu tiên Gemini AI nếu đã nhập Key, tự động fallback sang JS nội bộ)
- */
 export async function generateQuestionsFromDocuments({
   documentIds,
   questionTypes = ["MCQ", "TRUE_FALSE"],
   count = 6,
   difficulty = "MEDIUM",
   questionStyle = "LONG_DETAILED",
-  preferGemini = true,
 }) {
   const state = await loadState();
   const docs = state.documents.filter((d) => documentIds.includes(d.id));
@@ -359,131 +392,65 @@ export async function generateQuestionsFromDocuments({
     throw new Error("Tài liệu được chọn chưa có nội dung hợp lệ.");
   }
 
-  const { hasKey, model } = getGeminiConfig();
-  let engineUsed = "Bộ phân tích trực tiếp nội bộ";
-  let aiNotice = "";
   const created = [];
   const existingPrompts = new Set(state.questions.map((q) => removeVietnameseTones(q.prompt)));
-
-  if (preferGemini && hasKey) {
-    try {
-      const shuffledForAi = shuffleArray(allSections);
-      const aiQuestions = await generateDirectQuestionsWithGemini({
-        sections: shuffledForAi,
-        questionTypes,
-        count,
-        difficulty,
-        questionStyle,
-      });
-
-      for (const item of aiQuestions) {
-        const sec =
-          allSections.find((s) => s.index === Number(item.sectionIndex)) || shuffledForAi[0];
-        const normP = removeVietnameseTones(item.prompt || "");
-        if (!normP || existingPrompts.has(normP)) continue;
-        existingPrompts.add(normP);
-
-        let opts = Array.isArray(item.options) ? item.options : [];
-        let corr = String(item.correctAnswer || "").trim();
-        if (item.questionType === "MCQ") {
-          if (opts.length < 4) continue;
-          corr = corr.slice(0, 1).toUpperCase();
-          if (!["A", "B", "C", "D"].includes(corr)) corr = "A";
-        } else if (item.questionType === "TRUE_FALSE") {
-          opts = ["Đúng", "Sai"];
-          corr = corr.toLowerCase().includes("đúng") ? "Đúng" : "Sai";
-        }
-
-        const qObj = {
-          id: Date.now() + Math.floor(Math.random() * 100000) + created.length,
-          documentId: sec.docId,
-          docTitle: sec.docTitle,
-          sectionId: sec.id,
-          citationLabel: sec.shortLabel,
-          questionType: item.questionType,
-          difficulty,
-          prompt: item.prompt.trim(),
-          options: opts,
-          correctAnswer: corr,
-          explanation: item.explanation.trim(),
-          keyTerms: item.keyTerms || extractKeyTermsFromText(sec.rawContent),
-          verbatimQuote: item.verbatimQuote || sec.rawContent.slice(0, 220),
-          generatedBy: `Gemini (${model})`,
-          createdAt: nowIsoLocal(),
-        };
-        state.questions.unshift(qObj);
-        created.push(qObj);
-      }
-      if (created.length > 0) {
-        engineUsed = `Gemini AI (${model})`;
-      }
-    } catch (err) {
-      aiNotice = `Không thể kết nối Gemini (${err.message}); đã dùng bộ tạo câu hỏi trực tiếp nội bộ.`;
+  const defsPool = extractDefinitionsPool(allSections);
+  const allStatements = [];
+  for (const s of allSections) {
+    for (const st of extractSubstantiveStatements(s)) {
+      allStatements.push({ secId: s.id, ...st });
     }
   }
 
-  // Fallback hoặc bổ sung phần thiếu bằng bộ tạo câu hỏi trực tiếp JS
-  if (created.length < count) {
-    const defsPool = extractDefinitionsPool(allSections);
-    const allStatements = [];
-    for (const s of allSections) {
-      for (const st of extractSubstantiveStatements(s)) {
-        allStatements.push({ secId: s.id, ...st });
-      }
-    }
+  const shuffledSecs = shuffleArray(allSections);
+  let attempts = 0;
+  const maxAttempts = Math.max(count * 6, 30);
 
-    const shuffledSecs = shuffleArray(allSections);
-    let attempts = 0;
-    const maxAttempts = Math.max((count - created.length) * 6, 30);
+  while (created.length < count && attempts < maxAttempts) {
+    const sec = shuffledSecs[attempts % shuffledSecs.length];
+    const qType = questionTypes[attempts % questionTypes.length];
+    attempts++;
 
-    while (created.length < count && attempts < maxAttempts) {
-      const sec = shuffledSecs[attempts % shuffledSecs.length];
-      const qType = questionTypes[attempts % questionTypes.length];
-      attempts++;
+    const built = buildDirectQuestion({
+      sec,
+      qType,
+      difficulty,
+      questionStyle,
+      defsPool,
+      allStatements,
+    });
+    if (!built) continue;
 
-      const built = buildDirectLocalQuestion({
-        sec,
-        qType,
-        difficulty,
-        questionStyle,
-        defsPool,
-        allStatements,
-      });
-      if (!built) continue;
+    const normP = removeVietnameseTones(built.prompt);
+    if (existingPrompts.has(normP)) continue;
+    existingPrompts.add(normP);
 
-      const normP = removeVietnameseTones(built.prompt);
-      if (existingPrompts.has(normP)) continue;
-      existingPrompts.add(normP);
-
-      const qObj = {
-        id: Date.now() + Math.floor(Math.random() * 100000) + attempts,
-        documentId: sec.docId,
-        docTitle: sec.docTitle,
-        sectionId: sec.id,
-        citationLabel: sec.shortLabel,
-        ...built,
-        generatedBy: "JS Trực tiếp",
-        createdAt: nowIsoLocal(),
-      };
-      state.questions.unshift(qObj);
-      created.push(qObj);
-    }
+    const qObj = {
+      id: Date.now() + Math.floor(Math.random() * 100000) + attempts,
+      documentId: sec.docId,
+      docTitle: sec.docTitle,
+      sectionId: sec.id,
+      citationLabel: sec.shortLabel,
+      ...built,
+      createdAt: nowIsoLocal(),
+    };
+    state.questions.unshift(qObj);
+    created.push(qObj);
   }
 
   const me = getCurrentUser();
   if (created.length > 0) {
     logTeamActivity(
       me?.id,
-      `Đã tạo ${created.length} câu hỏi ôn tập mới (${engineUsed})`,
+      `Đã tạo ${created.length} câu hỏi ôn tập mới`,
       `Từ tài liệu: ${docs.map((d) => d.title).join(", ").slice(0, 70)}`
     );
     await saveState();
   }
 
-  return { generatedCount: created.length, engineUsed, aiNotice, questions: created };
+  return { generatedCount: created.length, questions: created };
 }
 
-/* ======================== CHẤM ĐIỂM BÀI LÀM & SM-2 FLASHCARD ======================== */
 export function evaluateUserAnswer(question, userChoice, userReasoning = "") {
   const choice = String(userChoice || "").trim();
   const reason = String(userReasoning || "").trim();
@@ -541,7 +508,10 @@ export function evaluateUserAnswer(question, userChoice, userReasoning = "") {
       };
     }
     const ratio = matchedTerms.length / Math.max(keyTerms.length, 1);
-    const earned = Math.min(1.0, Number(((reason.length >= 100 ? 0.4 : 0.25) + 0.6 * Math.min(1, ratio * 1.5)).toFixed(2)));
+    const earned = Math.min(
+      1.0,
+      Number(((reason.length >= 100 ? 0.4 : 0.25) + 0.6 * Math.min(1, ratio * 1.5)).toFixed(2))
+    );
     return {
       isCorrect: earned >= 0.5,
       scoreEarned: earned,
@@ -571,7 +541,7 @@ export async function reviewFlashcardSm2(questionId, quality) {
     else interval = Math.max(1, Math.round(interval * ease));
     reps += 1;
   }
-  ease = Math.max(1.3, Number((ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
+  ease = Math.max(1.3, Number((ease + (0.1 - (5 - q) * (0.08 + (5 - q) * (0.02)))).toFixed(2)));
 
   const nextDt = new Date();
   nextDt.setDate(nextDt.getDate() + interval);

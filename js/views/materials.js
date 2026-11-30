@@ -9,7 +9,6 @@ import {
   recordDailyStudy,
   saveState,
 } from "../db.js";
-import { analyzeDocumentWithGemini } from "../gemini.js";
 import {
   extractTextFromBrowserFile,
   parseDocumentIntoSections,
@@ -240,10 +239,8 @@ export async function renderMaterialsView(container, nav, params = {}) {
           count: 8,
           difficulty: "MEDIUM",
           questionStyle: "LONG_DETAILED",
-          preferGemini: true,
         });
-        showToast(`Đã tạo ${res.generatedCount} câu hỏi trực tiếp (${res.engineUsed})!`);
-        if (res.aiNotice) showToast(res.aiNotice, true);
+        showToast(`Đã tạo ${res.generatedCount} câu hỏi ôn tập trực tiếp!`);
         renderMaterialsView(container, nav);
       } catch (err) {
         showToast(err.message, true);
@@ -285,7 +282,6 @@ async function renderCleanDocumentReader(container, nav, state, doc, focusSecId)
         <button class="btn btn-soft btn-sm" id="fontSwitchBtn">
           Aa Font: ${matState.fontMode === "sans" ? "Hiện đại dễ đọc" : "Có chân sách luật"}
         </button>
-        <button class="btn btn-soft btn-sm" id="geminiAnalyzeBtn">🤖 ${doc.aiAnalysis ? "Phân tích lại AI" : "Phân tích bằng Gemini AI"}</button>
         <button class="btn btn-primary btn-sm" id="examFromDocBtn">⚡ Luyện thi từ tài liệu này</button>
       </div>
     </div>
@@ -299,43 +295,6 @@ async function renderCleanDocumentReader(container, nav, state, doc, focusSecId)
         ${doc.sourceUrl ? `<a href="${escapeHtml(doc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-secondary); font-weight:600;">Xem nguồn gốc ↗</a>` : ""}
       </div>
     </div>
-
-    ${
-      doc.aiAnalysis
-        ? `<section class="panel-card" style="margin-bottom:18px; border-color:var(--accent-primary); background:var(--bg-elevated);">
-            <div class="panel-head">
-              <h3>🤖 Tóm tắt & Phân tích học thuật (${escapeHtml(doc.aiAnalysis.analyzedByModel || "Gemini AI")})</h3>
-            </div>
-            <p style="margin-top:0;">${escapeHtml(doc.aiAnalysis.executiveSummary)}</p>
-            <div class="grid-2col" style="margin-bottom:0;">
-              <div>
-                <h4 style="margin:0 0 8px; font-size:14px;">📌 Khái niệm & Quy định cốt lõi</h4>
-                <div style="display:grid; gap:7px;">
-                  ${(doc.aiAnalysis.coreConcepts || [])
-                    .map(
-                      (c) => `
-                    <div style="padding:8px 11px; border-radius:9px; background:var(--bg-surface); border:1px solid var(--border-subtle); font-size:13px;">
-                      <strong>${escapeHtml(c.title)}</strong> <span class="badge badge-sky">${escapeHtml(c.refLabel)}</span>
-                      <div style="color:var(--text-secondary); margin-top:2px;">${escapeHtml(c.summary)}</div>
-                    </div>`
-                    )
-                    .join("")}
-                </div>
-              </div>
-              <div>
-                <h4 style="margin:0 0 6px; font-size:14px;">⚠️ Điểm dễ nhầm & Bẫy đề thi</h4>
-                <ul style="margin:0 0 12px; padding-left:18px; font-size:13px; color:var(--text-secondary);">
-                  ${(doc.aiAnalysis.examTraps || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-                </ul>
-                <h4 style="margin:0 0 6px; font-size:14px;">🎯 Lời khuyên ôn tập</h4>
-                <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--text-secondary);">
-                  ${(doc.aiAnalysis.studyTips || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-                </ul>
-              </div>
-            </div>
-          </section>`
-        : ""
-    }
 
     <div class="reader-shell">
       <!-- CỘT TRÁI: MỤC LỤC SIÊU GỌN (CHỈ HIỆN CÂU 1, CÂU 2, CÂU 3...) -->
@@ -441,22 +400,6 @@ async function renderCleanDocumentReader(container, nav, state, doc, focusSecId)
 
   container.querySelector("#examFromDocBtn")?.addEventListener("click", () => {
     nav.navigate("study", { tab: "builder", preselectDocId: doc.id });
-  });
-
-  container.querySelector("#geminiAnalyzeBtn")?.addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "🤖 Gemini đang đọc...";
-    try {
-      doc.aiAnalysis = await analyzeDocumentWithGemini(doc);
-      await saveState();
-      showToast("Đã phân tích học thuật xong bằng Gemini AI!");
-      renderCleanDocumentReader(container, nav, state, doc, targetSecId);
-    } catch (err) {
-      showToast(err.message, true);
-      btn.disabled = false;
-      btn.textContent = "🤖 Phân tích bằng Gemini AI";
-    }
   });
 
   container.querySelectorAll(".toc-short-btn").forEach((btn) => {
@@ -643,7 +586,6 @@ function openUploadModal(state, onDone) {
         hash,
         summary: sections[0]?.rawContent.slice(0, 180) + "...",
         sections,
-        aiAnalysis: null,
         contributorName: me ? me.displayName : "Thành viên",
         contributorColor: me ? me.avatarColor : "#0D9488",
         createdAt: nowIsoLocal(),

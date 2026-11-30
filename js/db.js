@@ -19,8 +19,6 @@ const DB_VERSION = 1;
 
 const LS_ACTIVE_USER = "lexstudy_js_user_id";
 const LS_THEME = "lexstudy_js_theme";
-const LS_GEMINI_KEY = "lexstudy_js_gemini_key";
-const LS_GEMINI_MODEL = "lexstudy_js_gemini_model";
 const LS_CLOUD_SYNC_URL = "lexstudy_js_cloud_url";
 
 export const DEFAULT_COURSES = [
@@ -120,7 +118,7 @@ export async function saveState(pushCloud = true) {
   }
 }
 
-/* ======================== CÀI ĐẶT CÁ NHÂN & GEMINI KEY ======================== */
+/* ======================== CÀI ĐẶT CÁ NHÂN ======================== */
 export function getActiveUserId() {
   return Number(localStorage.getItem(LS_ACTIVE_USER) || "0");
 }
@@ -136,21 +134,6 @@ export function getSavedTheme() {
 export function saveTheme(theme) {
   localStorage.setItem(LS_THEME, theme);
   document.documentElement.setAttribute("data-theme", theme);
-}
-
-export function getGeminiConfig() {
-  const key = (localStorage.getItem(LS_GEMINI_KEY) || "").trim();
-  const model = localStorage.getItem(LS_GEMINI_MODEL) || "gemini-3.8-flash";
-  const masked = key.length > 8 ? `${key.slice(0, 4)}••••••••${key.slice(-4)}` : "";
-  return { apiKey: key, hasKey: Boolean(key), maskedKey: masked, model };
-}
-
-export function saveGeminiConfig({ apiKey, model }) {
-  if (apiKey !== undefined) {
-    if (apiKey === "__CLEAR__") localStorage.removeItem(LS_GEMINI_KEY);
-    else if (apiKey.trim()) localStorage.setItem(LS_GEMINI_KEY, apiKey.trim());
-  }
-  if (model) localStorage.setItem(LS_GEMINI_MODEL, model);
 }
 
 export function getCloudSyncUrl() {
@@ -224,7 +207,7 @@ function mergeById(targetArr, incomingArr) {
 
 export function exportGroupPackJson() {
   const pack = {
-    app: "LexStudyVN-HTML-JS",
+    app: "LexStudyVN",
     exportedAt: nowIsoLocal(),
     courses: memoryState.courses,
     documents: memoryState.documents,
